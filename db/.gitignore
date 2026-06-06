@@ -1,0 +1,5 @@
+# Ignora todos los archivos de datos generados por la aplicación
+*.csv
+
+# Pero mantiene este mismo .gitignore en el repositorio
+!.gitignore

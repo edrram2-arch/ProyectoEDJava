@@ -10,13 +10,21 @@ Instrucciones paso a paso para que el evaluador pueda montar el proyecto en su c
 
 \## Créditos
 
-\- \*\*Tu Nombre Completo\*\* - Desarrollador Principal - \[Tu Perfil de GitHub](https://github.com/tu-usuario)
+\- edrram2-arch - Desarrollador Principal - \[Tu Perfil de https://github.com/edrram2-arch/ProyectoEDJava.git-
 
-\- Curso / Asignatura: \[Nombre de tu materia]
+Curso / Asignatura: Computación en Java
 
 
 
 \## Licencia
 
 Este proyecto está bajo la Licencia MIT.
+
+
+
+Campo	Valor
+
+Usuario	admin
+
+Contraseña	admin123
 

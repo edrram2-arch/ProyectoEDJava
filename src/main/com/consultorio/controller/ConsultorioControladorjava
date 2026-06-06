@@ -1,0 +1,280 @@
+package com.consultorio.controller;
+
+import com.consultorio.model.*;
+import com.consultorio.service.*;
+import com.consultorio.util.IdGenerator;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Scanner;
+
+/**
+ * Controlador principal del sistema de consultorio médico.
+ * Orquesta la interacción con el usuario y delega en los servicios.
+ */
+public class ConsultorioControlador {
+
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    // ── Dependencias ─────────────────────────────────────────────────────────
+
+    private final List<Doctor>   doctores;
+    private final List<Paciente> pacientes;
+    private final List<Cita>     citas;
+    private Administrador        adminActual;
+    private final ArchivoService archivoService;
+
+    private final DoctorService   doctorService;
+    private final PacienteService pacienteService;
+    private final CitaService     citaService;
+
+    private final Scanner scanner = new Scanner(System.in);
+
+    // ── Constructor ───────────────────────────────────────────────────────────
+
+    public ConsultorioControlador() {
+        this.archivoService  = new ArchivoService();
+        this.doctorService   = new DoctorService(archivoService);
+        this.pacienteService = new PacienteService(archivoService);
+        this.citaService     = new CitaService(archivoService, doctorService, pacienteService);
+
+        this.doctores  = doctorService.listarTodo();
+        this.pacientes = pacienteService.listarTodo();
+        this.citas     = citaService.listarTodo();
+    }
+
+    // ── Ciclo de vida ─────────────────────────────────────────────────────────
+
+    /**
+     * Punto de entrada: verifica la base de datos y lanza el flujo de login.
+     */
+    public void iniciarSistema() {
+        System.out.println("============================================");
+        System.out.println("   SISTEMA DE GESTIÓN DE CONSULTORIO MÉDICO");
+        System.out.println("============================================");
+        archivoService.verificarYCrearBaseDatos();
+
+        if (login()) {
+            menuPrincipal();
+        } else {
+            System.out.println("Credenciales inválidas. Sistema cerrado.");
+        }
+    }
+
+    // ── Autenticación ─────────────────────────────────────────────────────────
+
+    /**
+     * Solicita credenciales y valida contra el administrador por defecto.
+     *
+     * @return true si las credenciales son correctas
+     */
+    public boolean login() {
+        // Administrador predeterminado (en producción se leería de un archivo seguro)
+        adminActual = new Administrador("admin", "admin123");
+
+        System.out.println("\n--- Inicio de Sesión ---");
+        System.out.print("Usuario   : ");
+        String usuario = scanner.nextLine().trim();
+        System.out.print("Contraseña: ");
+        String contrasena = scanner.nextLine().trim();
+
+        boolean ok = adminActual.validarCredenciales(usuario, contrasena);
+        if (ok) {
+            System.out.println("Bienvenido, " + adminActual.getUsuario() + ".\n");
+        }
+        return ok;
+    }
+
+    // ── Menú principal ────────────────────────────────────────────────────────
+
+    public void menuPrincipal() {
+        boolean continuar = true;
+        while (continuar) {
+            System.out.println("\n======= MENÚ PRINCIPAL =======");
+            System.out.println("1. Dar de alta Doctor");
+            System.out.println("2. Dar de alta Paciente");
+            System.out.println("3. Crear Cita");
+            System.out.println("4. Listar Doctores");
+            System.out.println("5. Listar Pacientes");
+            System.out.println("6. Listar Citas");
+            System.out.println("7. Buscar Doctor por ID");
+            System.out.println("8. Buscar Paciente por ID");
+            System.out.println("9. Buscar Cita por ID");
+            System.out.println("0. Salir");
+            System.out.print("Selección: ");
+
+            String opcion = scanner.nextLine().trim();
+            switch (opcion) {
+                case "1" -> darAltaDoctor();
+                case "2" -> darAltaPaciente();
+                case "3" -> crearCita();
+                case "4" -> listarDoctores();
+                case "5" -> listarPacientes();
+                case "6" -> listarCitas();
+                case "7" -> buscarDoctorPorId();
+                case "8" -> buscarPacientePorId();
+                case "9" -> buscarCitaPorId();
+                case "0" -> {
+                    continuar = false;
+                    System.out.println("Sistema cerrado. ¡Hasta pronto!");
+                }
+                default  -> System.out.println("Opción no válida. Intente de nuevo.");
+            }
+        }
+    }
+
+    // ── Alta de Doctor ────────────────────────────────────────────────────────
+
+    public void darAltaDoctor() {
+        System.out.println("\n--- Registrar Doctor ---");
+        System.out.print("Nombre completo  : ");
+        String nombre = scanner.nextLine().trim();
+        System.out.print("Especialidad     : ");
+        String especialidad = scanner.nextLine().trim();
+
+        String id = IdGenerator.generar();
+        Doctor doctor = new Doctor(id, nombre, especialidad);
+        doctorService.guardar(doctor);
+        doctores.add(doctor);
+
+        System.out.println("Doctor registrado con ID: " + id);
+    }
+
+    // ── Alta de Paciente ──────────────────────────────────────────────────────
+
+    public void darAltaPaciente() {
+        System.out.println("\n--- Registrar Paciente ---");
+        System.out.print("Nombre completo: ");
+        String nombre = scanner.nextLine().trim();
+
+        String id = IdGenerator.generar();
+        Paciente paciente = new Paciente(id, nombre);
+        pacienteService.guardar(paciente);
+        pacientes.add(paciente);
+
+        System.out.println("Paciente registrado con ID: " + id);
+    }
+
+    // ── Crear Cita ────────────────────────────────────────────────────────────
+
+    public void crearCita() {
+        System.out.println("\n--- Crear Cita ---");
+
+        if (doctores.isEmpty()) {
+            System.out.println("No hay doctores registrados. Registre un doctor primero.");
+            return;
+        }
+        if (pacientes.isEmpty()) {
+            System.out.println("No hay pacientes registrados. Registre un paciente primero.");
+            return;
+        }
+
+        // Seleccionar doctor
+        System.out.println("Doctores disponibles:");
+        doctores.forEach(d ->
+                System.out.println("  [" + d.getId() + "] " + d.getNombreCompleto()
+                        + " - " + d.getEspecialidad()));
+        System.out.print("ID del Doctor: ");
+        String idDoctor = scanner.nextLine().trim();
+        Doctor doctor = doctorService.buscarPorId(idDoctor);
+        if (doctor == null) {
+            System.out.println("Doctor no encontrado.");
+            return;
+        }
+
+        // Seleccionar paciente
+        System.out.println("Pacientes disponibles:");
+        pacientes.forEach(p ->
+                System.out.println("  [" + p.getId() + "] " + p.getNombreCompleto()));
+        System.out.print("ID del Paciente: ");
+        String idPaciente = scanner.nextLine().trim();
+        Paciente paciente = pacienteService.buscarPorId(idPaciente);
+        if (paciente == null) {
+            System.out.println("Paciente no encontrado.");
+            return;
+        }
+
+        // Fecha y hora
+        LocalDateTime fechaHora = null;
+        while (fechaHora == null) {
+            System.out.print("Fecha y hora (yyyy-MM-dd HH:mm): ");
+            String entrada = scanner.nextLine().trim();
+            try {
+                fechaHora = LocalDateTime.parse(entrada, FORMATTER);
+            } catch (DateTimeParseException e) {
+                System.out.println("Formato incorrecto. Use: yyyy-MM-dd HH:mm");
+            }
+        }
+
+        System.out.print("Motivo de la cita: ");
+        String motivo = scanner.nextLine().trim();
+
+        String idCita = IdGenerator.generar();
+        Cita cita = new Cita(idCita, fechaHora, motivo, doctor, paciente);
+        citaService.guardar(cita);
+        citas.add(cita);
+
+        System.out.println("Cita creada con ID: " + idCita);
+    }
+
+    // ── Listados ──────────────────────────────────────────────────────────────
+
+    private void listarDoctores() {
+        System.out.println("\n--- Lista de Doctores ---");
+        List<Doctor> lista = doctorService.listarTodo();
+        if (lista.isEmpty()) {
+            System.out.println("No hay doctores registrados.");
+        } else {
+            lista.forEach(Doctor::mostrarDatos);
+        }
+    }
+
+    private void listarPacientes() {
+        System.out.println("\n--- Lista de Pacientes ---");
+        List<Paciente> lista = pacienteService.listarTodo();
+        if (lista.isEmpty()) {
+            System.out.println("No hay pacientes registrados.");
+        } else {
+            lista.forEach(Paciente::mostrarDatos);
+        }
+    }
+
+    private void listarCitas() {
+        System.out.println("\n--- Lista de Citas ---");
+        List<Cita> lista = citaService.listarTodo();
+        if (lista.isEmpty()) {
+            System.out.println("No hay citas registradas.");
+        } else {
+            lista.forEach(Cita::mostrarDatos);
+        }
+    }
+
+    // ── Búsquedas ─────────────────────────────────────────────────────────────
+
+    private void buscarDoctorPorId() {
+        System.out.print("ID del Doctor: ");
+        String id = scanner.nextLine().trim();
+        Doctor d = doctorService.buscarPorId(id);
+        if (d != null) d.mostrarDatos();
+        else System.out.println("Doctor no encontrado.");
+    }
+
+    private void buscarPacientePorId() {
+        System.out.print("ID del Paciente: ");
+        String id = scanner.nextLine().trim();
+        Paciente p = pacienteService.buscarPorId(id);
+        if (p != null) p.mostrarDatos();
+        else System.out.println("Paciente no encontrado.");
+    }
+
+    private void buscarCitaPorId() {
+        System.out.print("ID de la Cita: ");
+        String id = scanner.nextLine().trim();
+        Cita c = citaService.buscarPorId(id);
+        if (c != null) c.mostrarDatos();
+        else System.out.println("Cita no encontrada.");
+    }
+}
