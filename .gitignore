@@ -1,0 +1,15 @@
+# Ignorar archivos compilados de Java
+*.class
+
+# Ignorar archivos temporales de editores de texto
+*.swp
+
+# Ignorar archivos de configuración de IDEs
+# Visual Studio Code
+.vscode/
+.history/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
